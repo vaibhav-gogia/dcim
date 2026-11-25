@@ -7,6 +7,8 @@ import { useDataCenters } from "../api/hooks";
 import PageShell from "../components/PageShell";
 import { colors, fontSize, radius, space } from "../theme";
 
+const dc03Accent = "#d03b3b";
+
 export default function DataCenterListPage() {
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
@@ -27,8 +29,11 @@ export default function DataCenterListPage() {
               key={dc.id}
               style={{
                 padding: space.lg,
-                background: colors.surface1,
+                background: dc.name === "DC-03"
+                  ? `color-mix(in srgb, ${dc03Accent} 14%, ${colors.surface1})`
+                  : colors.surface1,
                 border: `1px solid ${colors.border}`,
+                ...(dc.name === "DC-03" && { borderTop: `4px solid ${dc03Accent}` }),
                 borderRadius: radius.md,
               }}
             >
