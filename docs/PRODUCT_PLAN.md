@@ -91,7 +91,8 @@ matrix, operational limitations, and the remaining walkthrough.
 
 Rack deletion with typed confirmation and a contents summary, plus within-hall
 layout editing with Save/Cancel, were subsequently approved and implemented.
-Deletion of other inventory types, moving racks between halls, and bulk operations
+System and data center deletion with typed confirmation are also implemented.
+Deletion UI for halls and PDUs, moving racks between halls, and bulk operations
 remain backlog candidates. Do not expand Day 1
 for these unless a pilot workflow requires them.
 

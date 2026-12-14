@@ -303,3 +303,12 @@ lines/range labels every 3U, and subtle 1U subdivisions. Empty runs show their
 open-U count. Other capacities include a partial top division when necessary.
 New-system UI forms default to 3U; existing equipment sizes/positions and backend
 API defaults are unchanged. Equipment can still have any valid integer U height.
+
+## December 14, 2026 — data center deletion UI
+
+Administrators can delete a data center from its Edit panel on the Data Centers
+overview after typing its exact name. The confirmation describes the permanent removal of descendant
+inventory and wiring. The UI uses the existing audited DELETE endpoint, closes
+the confirmation on success, and refreshes cached inventory and history.
+No schema change. The frontend production build passed. The signed-in browser
+workflow remains unverified.

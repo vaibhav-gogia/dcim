@@ -1,4 +1,4 @@
-import { useState, FormEvent, ButtonHTMLAttributes } from "react";
+import { useState, FormEvent, ButtonHTMLAttributes, ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { colors, fontSize, radius, space } from "../theme";
@@ -33,7 +33,7 @@ export function InventoryButton(props: ButtonHTMLAttributes<HTMLButtonElement>) 
     background: colors.surface2, color: colors.textPrimary, fontSize: fontSize.sm, cursor: props.disabled ? "wait" : "pointer", ...props.style }} />;
 }
 
-interface Props { title: string; path: string; editing?: boolean; fields: Field[]; onClose: () => void }
+interface Props { title: string; path: string; editing?: boolean; fields: Field[]; onClose: () => void; extraActions?: ReactNode }
 export default function InventoryEditor(props: Props) {
   const initial = useQuery({ queryKey: ["inventory-edit", props.path], queryFn: () => api.get<Record<string, unknown>>(props.path), enabled: !!props.editing, staleTime: 0 });
   if (props.editing && initial.isPending) return <p role="status">Loading details…</p>;
@@ -41,7 +41,7 @@ export default function InventoryEditor(props: Props) {
   return <EditorForm {...props} initial={props.editing ? initial.data : undefined} />;
 }
 
-function EditorForm({ title, path, editing, fields, onClose, initial }: Props & { initial?: Record<string, unknown> }) {
+function EditorForm({ title, path, editing, fields, onClose, extraActions, initial }: Props & { initial?: Record<string, unknown> }) {
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map(f => [f.key, String(initial?.[f.key] ?? f.defaultValue ?? "")])));
   const client = useQueryClient();
   const save = useMutation({
@@ -65,9 +65,10 @@ function EditorForm({ title, path, editing, fields, onClose, initial }: Props & 
         </label>)}
       </div>
       {save.isError && <p role="alert" style={{ color: colors.statusCritical }}>{save.error.message}</p>}
-      <div style={{ display: "flex", gap: space.sm, marginTop: space.lg }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: space.sm, marginTop: space.lg }}>
         <InventoryButton type="submit">{save.isPending ? "Saving…" : "Save"}</InventoryButton>
         <InventoryButton type="button" onClick={onClose}>Cancel</InventoryButton>
+        {extraActions}
       </div>
     </fieldset>
   </form>;
