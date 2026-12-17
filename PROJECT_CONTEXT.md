@@ -312,3 +312,34 @@ inventory and wiring. The UI uses the existing audited DELETE endpoint, closes
 the confirmation on success, and refreshes cached inventory and history.
 No schema change. The frontend production build passed. The signed-in browser
 workflow remains unverified.
+
+## Rack elevation proportions
+
+The rack frame is now 220 px wide, with visible mounting rails, inset equipment
+faces, and finer 1U tick marks on the rails. The elevation retains 14 px per U
+and stronger 3U divisions. The frontend production build passed.
+
+## Rack workspace redesign
+
+The rack page now shows capacity in the header, a centered 480 px elevation
+with zoom, and a 340 px desktop context panel. The panel switches between rack
+overview, system details, and a single PDU. System power connections link to
+the exact PDU outlet, with separate telemetry and activity views. Rack edit
+and deletion are grouped under the rack actions menu. The frontend build
+passed, and signed-in browser checks confirmed the R02 system-to-PDU link,
+return navigation, and telemetry view.
+
+The shared Visual elevation now renders a 344 px cabinet at full scale, with
+18 px per U, charcoal framing, mounting rails, a per-U ruler, and contiguous
+free-space labels for gaps of at least 3U. The default fit and zoom scale the
+drawing proportionally. Browser screenshots were reviewed for signed-in R02
+and temporary empty 18U and fully occupied 28U fixtures. Verified R02 zoom and
+inspector selection, plus Tab, Enter, and Space on the dense fixture.
+
+The Visual workspace now centers a 504 px rack canvas and 340 px inspector
+with a 28 px gap. The page title and actions align to the workspace, and the
+inspector stacks below the rack on narrow screens. The dotted background is
+hidden on this view. Default fit uses the cabinet's available viewport height,
+including wrapped headers on narrow screens. The frontend build passed, and
+browser review covered R02 and a temporary 28U fixture on desktop and at
+410 px, plus clearing the R02 selection and exercising zoom.

@@ -38,7 +38,7 @@ export default function PowerActionButtons({
   const disabled = pending || isTransient(powerState);
 
   return (
-    <div style={{ display: "flex", gap: 6 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
       <ActionButton disabled={disabled || powerState === "on"} onClick={() => onAction("on")}>
         Power On
       </ActionButton>

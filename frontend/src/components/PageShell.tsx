@@ -68,10 +68,10 @@ function HeaderTools() {
   </div>;
 }
 
-export default function PageShell({ crumbs, title, actions, children }: { crumbs: Crumb[]; title: string; actions?: ReactNode; children: ReactNode }) {
+export default function PageShell({ crumbs, title, subtitle, actions, children, className }: { crumbs: Crumb[]; title: string; subtitle?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   const navigationCrumbs = crumbs.filter(crumb => crumb.label !== "DCIM");
   return (
-    <div style={{ minHeight: "100vh" }}>
+    <div className={className} style={{ minHeight: "100vh" }}>
       <header style={{
         padding: `${space.sm}px ${space.xl}px`,
         borderBottom: `1px solid ${colors.border}`,
@@ -102,7 +102,8 @@ export default function PageShell({ crumbs, title, actions, children }: { crumbs
       </header>
       <main style={{ padding: space.xl }}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: space.md, marginBottom: space.lg }}>
-          <h1 style={{ margin: 0, fontSize: fontSize.xl, fontWeight: 600, letterSpacing: "-0.025em", color: colors.textPrimary }}>{title}</h1>
+          <div><h1 style={{ margin: 0, fontSize: fontSize.xl, fontWeight: 600, letterSpacing: "-0.025em", color: colors.textPrimary }}>{title}</h1>
+          {subtitle && <div style={{ color: colors.textMuted, marginTop: space.xs }}>{subtitle}</div>}</div>
           {actions && <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>{actions}</div>}
         </div>
         {children}

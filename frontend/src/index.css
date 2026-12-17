@@ -241,3 +241,90 @@ table {
 
 .account-user-editor-row > td { background: var(--surface-0); }
 .account-user-editor-row .account-card { margin-bottom: 0; }
+
+.rack-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 24px;
+}
+.rack-visual-page {
+  background: var(--surface-0);
+}
+.rack-visual-page > main {
+  max-width: 932px;
+  margin-inline: auto;
+}
+.rack-visual-page .rack-workspace {
+  grid-template-columns: minmax(0, 504px) minmax(0, 340px);
+  gap: 28px;
+}
+.rack-canvas, .rack-context {
+  min-width: 0;
+  padding: 16px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.rack-canvas { --rack-ruler-selected: color-mix(in srgb, var(--accent) 20%, var(--surface-1)); }
+.rack-visual-page .rack-canvas {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.rack-context { overflow-wrap: anywhere; }
+.rack-list { min-width: 0; overflow-x: auto; }
+.rack-zoom { display: flex; justify-content: center; gap: 4px; margin-bottom: 2px; }
+.rack-zoom > button { padding: 3px 9px !important; }
+.rack-elevation-scroll {
+  --rack-fit-height: max(260px, calc(100dvh - 204px));
+  container-type: inline-size;
+  overflow: auto;
+}
+.rack-device { cursor: pointer; outline: none; }
+.rack-faceplate { fill: #394759; }
+.rack-device:hover .rack-faceplate { fill: #46586e; }
+.rack-device[aria-pressed="true"] .rack-faceplate { fill: #33577a; }
+.rack-device:focus-visible .rack-faceplate { stroke: #f6d78b; stroke-width: 1.5; }
+.rack-panel-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 15px; }
+.rack-panel-tabs button { padding: 7px 9px; }
+.rack-panel-tabs button[aria-pressed="true"] { border-color: var(--accent) !important; }
+.rack-feed-list { list-style: none; padding: 0; display: grid; gap: 10px; }
+.rack-feed-list li { display: grid; gap: 4px; }
+.rack-feed-list button { text-align: left; }
+.rack-disclosure > summary, .rack-actions > summary { cursor: pointer; }
+.rack-disclosure > summary { margin-bottom: 10px; }
+.rack-actions { position: relative; }
+.rack-actions > summary {
+  list-style: none;
+  padding: 6px 15px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface-2);
+}
+.rack-actions > div {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  min-width: max-content;
+  display: grid;
+  gap: 5px;
+  padding: 8px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+@media (max-width: 800px) {
+  .rack-workspace { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 931px) {
+  .rack-visual-page > main { max-width: 564px; }
+  .rack-visual-page .rack-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .rack-visual-page .rack-elevation-scroll {
+    --rack-fit-height: max(260px, calc(100dvh - 240px));
+  }
+}
