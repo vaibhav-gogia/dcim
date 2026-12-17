@@ -7,10 +7,11 @@ import { colors, fontSize, radius } from "../theme";
 function ActionButton({ children, disabled, onClick }: { children: ReactNode; disabled: boolean; onClick: () => void }) {
   return (
     <button
+      type="button"
       disabled={disabled}
       onClick={onClick}
       style={{
-        flex: 1,
+        textAlign: "left",
         padding: "7px 10px",
         fontSize: fontSize.sm,
         borderRadius: radius.sm,
@@ -38,7 +39,7 @@ export default function PowerActionButtons({
   const disabled = pending || isTransient(powerState);
 
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+    <div style={{ display: "grid", gap: 4 }}>
       <ActionButton disabled={disabled || powerState === "on"} onClick={() => onAction("on")}>
         Power On
       </ActionButton>

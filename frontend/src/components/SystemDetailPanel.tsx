@@ -7,7 +7,7 @@ import { usePowerAction, useSystemDetail, useSystemHealth } from "../api/hooks";
 import { colors, fontSize, space } from "../theme";
 import PowerActionButtons from "./PowerActionButtons";
 import { FanGauge, PsuStatus, TempGauge } from "./SensorGauge";
-import StatusBadge from "./StatusBadge";
+import { POWER_STATUS } from "./statusTokens";
 import PowerWiring from "./PowerWiring";
 
 function SectionLabel({ children }: { children: string }) {
@@ -23,14 +23,18 @@ export default function SystemDetailPanel({
   rackId,
   onClose,
   onOpenOutlet,
+  openPdu,
+  onEdit,
 }: {
   systemId: string;
   rackId: string;
   onClose: () => void;
-  onOpenOutlet: (pduId: string, outletId: string) => void;
+  onEdit: () => void;
+  openPdu?: { id: string; outletId?: string };
+  onOpenOutlet: (pduId: string, outletId: string, trigger: HTMLButtonElement) => void;
 }) {
   const [tab, setTab] = useState<"connections" | "telemetry" | "activity">("connections");
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const { canOperate, canManage } = usePermissions();
   const { data: system, error } = useSystemDetail(systemId);
   const { data: health } = useSystemHealth(systemId);
@@ -38,47 +42,50 @@ export default function SystemDetailPanel({
 
   if (!system) return error ? <p role="alert">{error.message}</p> : <p role="status">Loading system…</p>;
   const powerState = health?.power_state ?? system.power_state;
+  const status = POWER_STATUS[powerState];
 
   return (
-    <div
-      style={{
-        minWidth: 0,
-      }}
-    >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start" }}>
-        <h3 style={{ margin: 0, fontSize: fontSize.xl, color: colors.textPrimary }}>{system.name}</h3>
-        <button
-          aria-label="Close system details"
-          onClick={onClose}
-          style={{ background: "none", border: "none", color: colors.textMuted, fontSize: fontSize.xl, cursor: "pointer", lineHeight: 1 }}
-        >
-          ×
-        </button>
+    <div className="rack-system-inspector">
+      <div className="rack-system-heading">
+        <h3>{system.name}</h3>
+        <div className="rack-system-heading-actions">
+          {canManage && <details className="workspace-actions rack-system-menu">
+            <summary aria-label="System actions">⋯</summary>
+            <div onClick={event => {
+              if ((event.target as HTMLElement).closest("button")) event.currentTarget.closest("details")?.removeAttribute("open");
+            }}>
+              <InventoryButton type="button" onClick={onEdit}>Edit system</InventoryButton>
+              <InventoryButton type="button" disabled={powerAction.isPending} style={{ color: colors.statusCritical }} onClick={() => setDeleting(true)}>Delete system</InventoryButton>
+            </div>
+          </details>}
+          <button type="button" className="rack-system-close" aria-label="Close system details" onClick={onClose}>×</button>
+        </div>
       </div>
-      <div style={{ fontSize: fontSize.sm, color: colors.textMuted, marginBottom: space.md }}>
-        {system.system_type} · U{system.u_position}{system.u_height > 1 && `–U${system.u_position + system.u_height - 1}`}
+      <div className="rack-system-metadata">
+        <span>{system.system_type}</span><span aria-hidden="true">·</span>
+        <span>U{system.u_position}{system.u_height > 1 && `–U${system.u_position + system.u_height - 1}`}</span>
+        <span aria-hidden="true">·</span>
+        <span className="rack-inline-status"><span aria-hidden="true" style={{ color: status.color }}>{status.glyph}</span>{status.label}</span>
       </div>
-
-      <StatusBadge state={powerState} />
-
-      <div style={{ marginTop: space.md }}>
-        {canOperate && <details className="rack-disclosure"><summary>Power actions</summary><PowerActionButtons powerState={powerState} onAction={(action) => {
-          if (action !== "on" && !window.confirm(`${action === "off" ? "Power off" : "Power cycle"} ${system.name}? This interrupts its workloads.`)) return;
-          powerAction.mutate(action);
-        }} pending={powerAction.isPending} /></details>}
-      </div>
-
+      {canOperate && <details className="workspace-actions rack-power-menu">
+        <summary>Power actions <span aria-hidden="true">▾</span></summary>
+        <div onClick={event => {
+          if ((event.target as HTMLElement).closest("button")) event.currentTarget.closest("details")?.removeAttribute("open");
+        }}>
+          <PowerActionButtons powerState={powerState} onAction={action => {
+            if (action !== "on" && !window.confirm(`${action === "off" ? "Power off" : "Power cycle"} ${system.name}? This interrupts its workloads.`)) return;
+            powerAction.mutate(action);
+          }} pending={powerAction.isPending} />
+        </div>
+      </details>}
       {powerAction.error && <p role="alert" style={{ color: colors.statusCritical }}>{powerAction.error.message}</p>}
-      {canManage && <div style={{ marginTop: space.md }}>
-        <InventoryButton type="button" disabled={powerAction.isPending} style={{ color: colors.statusCritical }} onClick={() => setDeletingId(systemId)}>Delete system</InventoryButton>
-        {deletingId === systemId && <DeleteSystem key={systemId} systemId={systemId} name={system.name} onDeleted={onClose} onCancel={() => setDeletingId(null)} />}
-      </div>}
+      {canManage && deleting && <DeleteSystem systemId={systemId} name={system.name} onDeleted={onClose} onCancel={() => setDeleting(false)} />}
       <div className="rack-panel-tabs" role="group" aria-label="System detail views">
-        <InventoryButton aria-pressed={tab === "connections"} onClick={() => setTab("connections")}>Power</InventoryButton>
-        <InventoryButton aria-pressed={tab === "telemetry"} onClick={() => setTab("telemetry")}>Telemetry</InventoryButton>
-        <InventoryButton aria-pressed={tab === "activity"} onClick={() => setTab("activity")}>Activity</InventoryButton>
+        <button type="button" aria-pressed={tab === "connections"} onClick={() => setTab("connections")}>Power</button>
+        <button type="button" aria-pressed={tab === "telemetry"} onClick={() => setTab("telemetry")}>Telemetry</button>
+        <button type="button" aria-pressed={tab === "activity"} onClick={() => setTab("activity")}>Activity</button>
       </div>
-      {tab === "connections" && <PowerWiring systemId={systemId} rackId={rackId} onOpenOutlet={onOpenOutlet} />}
+      {tab === "connections" && <PowerWiring systemId={systemId} rackId={rackId} openPdu={openPdu} onOpenOutlet={onOpenOutlet} />}
       {tab === "activity" && <ActionHistory systemId={systemId} />}
       {tab === "telemetry" && (health ? (
         <div>

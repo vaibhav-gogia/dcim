@@ -1,9 +1,8 @@
-import type { ReactNode } from "react";
 import type { SystemElevation, RackElevation as RackElevationData } from "../api/types";
 import { POWER_STATUS } from "./statusTokens";
 
 const UNIT_HEIGHT = 18;
-const CABINET_WIDTH = 344;
+const CABINET_WIDTH = 440;
 const RULER_WIDTH = 42;
 const FRAME_EDGE = 6;
 const RAIL_WIDTH = 10;
@@ -19,13 +18,11 @@ export default function RackElevation({
   selectedSystemId,
   onSelectSystem,
   zoom = 1,
-  zoomControls,
 }: {
   rack: RackElevationData;
   selectedSystemId: string | null;
   onSelectSystem: (system: SystemElevation) => void;
   zoom?: number;
-  zoomControls: ReactNode;
 }) {
   const cabinetHeight = rack.u_height * UNIT_HEIGHT;
   const svgHeight = cabinetHeight + 2 * TOP;
@@ -50,12 +47,6 @@ export default function RackElevation({
 
   return (
     <div style={{ width: `calc(${zoom} * min(${SVG_WIDTH}px, 100cqw, var(--rack-fit-height) * ${SVG_WIDTH / svgHeight}))`, marginInline: "auto" }}>
-      <div className="rack-zoom" role="group" aria-label="Rack zoom" style={{
-        paddingInlineStart: `${RULER_WIDTH / SVG_WIDTH * 100}%`,
-        paddingInlineEnd: `${RIGHT_MARGIN / SVG_WIDTH * 100}%`,
-      }}>
-        {zoomControls}
-      </div>
       <svg
         className="rack-elevation"
         aria-label={`${rack.name}: ${rack.u_height}U, ${occupied.size} occupied, ${rack.u_height - occupied.size} free`}
@@ -77,20 +68,29 @@ export default function RackElevation({
           const center = y + UNIT_HEIGHT / 2;
           return (
             <g key={unit}>
-              {marked && <rect x={3} y={y + 1} width={RULER_WIDTH - 7} height={UNIT_HEIGHT - 2} rx={2} fill="var(--rack-ruler-selected)" />}
-              <path d={`M ${RULER_WIDTH + 8} ${center} h 5 M ${RULER_WIDTH + CABINET_WIDTH - 13} ${center} h 5`} stroke={marked ? "#8fc5fa" : "#6b7786"} />
-              <path d={`M ${RULER_WIDTH - (numbered || marked ? 9 : 5)} ${center} H ${RULER_WIDTH - 2}`} stroke={marked ? "var(--accent)" : "var(--text-muted)"} opacity={numbered || marked ? 1 : 0.55} />
-              {label && <text x={RULER_WIDTH - 12} y={center} dominantBaseline="central" textAnchor="end" fontSize={10} fill={marked ? "var(--text-primary)" : "var(--text-muted)"}>{unit}</text>}
+              <path d={`M ${RULER_WIDTH + 8} ${center} h 5 M ${RULER_WIDTH + CABINET_WIDTH - 13} ${center} h 5`} stroke="#6b7786" />
+              {!marked && <path d={`M ${RULER_WIDTH - (numbered ? 9 : 5)} ${center} H ${RULER_WIDTH - 2}`} stroke="var(--text-muted)" opacity={numbered ? 1 : 0.55} />}
+              {label && <text x={RULER_WIDTH - 12} y={center} dominantBaseline="central" textAnchor="end" fontSize={10} fill={marked ? "var(--accent)" : "var(--text-muted)"}>{unit}</text>}
             </g>
           );
         })}
+        {selected && <path
+          aria-hidden="true"
+          d={selected.u_height === 1
+            ? `M ${RULER_WIDTH - 9} ${yFor(selectedTop) + UNIT_HEIGHT / 2} h 7`
+            : `M ${RULER_WIDTH - 2} ${yFor(selectedTop)} h -6 v ${selected.u_height * UNIT_HEIGHT} h 6`}
+          fill="none"
+          stroke="var(--accent)"
+          strokeWidth={1.25}
+          vectorEffect="non-scaling-stroke"
+        />}
         {gaps.map(({ top, bottom }) => {
           const count = top - bottom + 1;
           return (
             <g key={top} aria-label={`U${bottom}${top === bottom ? "" : `–U${top}`}: ${count}U free`}>
               <title>U{bottom}{top === bottom ? "" : `–U${top}`} · {count}U free</title>
               <rect x={FACE_X} y={yFor(top)} width={FACE_WIDTH} height={count * UNIT_HEIGHT} fill="transparent" />
-              {count >= 3 && <text x={FACE_X + FACE_WIDTH / 2} y={yFor(top) + count * UNIT_HEIGHT / 2} dominantBaseline="central" textAnchor="middle" fontSize={12} fill="#a1afbf">{count}U free</text>}
+              {count >= 3 && <text x={FACE_X + FACE_WIDTH / 2} y={yFor(top) + count * UNIT_HEIGHT / 2} dominantBaseline="central" textAnchor="middle" fontSize={12} fill="var(--equipment-secondary-label)">{count}U free</text>}
             </g>
           );
         })}
@@ -116,7 +116,7 @@ export default function RackElevation({
               <rect className="rack-faceplate" x={FACE_X} y={y + 0.75} width={FACE_WIDTH} height={height - 1.5} rx={1.5} />
               {isSelected && <rect x={FACE_X} y={y + 0.75} width={3} height={height - 1.5} fill="#8fc5fa" />}
               <svg x={FACE_X + 10} y={y} width={FACE_WIDTH - 32} height={height} overflow="hidden">
-                <text y={height / 2} dominantBaseline="central" fontSize={12} fontWeight={500} fill="#f1f5f9">{system.name}</text>
+                <text y={height / 2} dominantBaseline="central" fontSize={13} fontWeight={600} fill="var(--equipment-label)">{system.name}</text>
               </svg>
               <circle cx={FACE_X + FACE_WIDTH - 12} cy={y + height / 2} r={3}
                 fill={system.power_state === "off" ? "none" : status.color}

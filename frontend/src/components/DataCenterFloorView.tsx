@@ -1,17 +1,23 @@
-import { useState, PointerEvent } from "react";
+import { useState, type CSSProperties, type PointerEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { FloorRack } from "../api/types";
-import { colors, fontSize, radius } from "../theme";
 
 const CELL_SIZE = 200; //grid spacing between racks
 const RACK_WIDTH = 150; //rack tile width
 const RACK_DEPTH = 110; //rack tile depth
-const DOT_SPACING = 4; //floor dot-grid spacing
+const FLOOR_PADDING = 36;
+const SNAP_STEP = 0.1;
+const KEY_MOVES: Record<string, [number, number]> = {
+  ArrowLeft: [-SNAP_STEP, 0],
+  ArrowRight: [SNAP_STEP, 0],
+  ArrowUp: [0, -SNAP_STEP],
+  ArrowDown: [0, SNAP_STEP],
+};
+const snap = (value: number) => Math.max(0, Math.round(value * 10) / 10);
 
-export default function DataCenterFloorView({ racks, onMove, disabled = false }: { racks: FloorRack[]; onMove?: (id: string, x: number, y: number) => void; disabled?: boolean }) {
+export default function DataCenterFloorView({ racks, originalRacks = racks, onMove, disabled = false }: { racks: FloorRack[]; originalRacks?: FloorRack[]; onMove?: (id: string, x: number, y: number) => void; disabled?: boolean }) {
   const navigate = useNavigate();
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   const [drag, setDrag] = useState<{ id: string; startX: number; startY: number; x: number; y: number } | null>(null);
   function point(event: PointerEvent<SVGGElement>) {
@@ -19,77 +25,74 @@ export default function DataCenterFloorView({ racks, onMove, disabled = false }:
     const matrix = svg.getScreenCTM();
     return matrix ? new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse()) : new DOMPoint();
   }
-  const maxX = Math.max(1, ...racks.map((r) => r.pos_x));
-  const maxY = Math.max(1, ...racks.map((r) => r.pos_y));
-  const width = (maxX + (onMove ? 3 : 1)) * CELL_SIZE;
-  const height = (maxY + (onMove ? 3 : 1)) * CELL_SIZE;
+  const layout = [...originalRacks, ...racks];
+  const width = Math.max(260, ...layout.map(rack => rack.pos_x * CELL_SIZE + RACK_WIDTH)) + 2 * FLOOR_PADDING;
+  const height = Math.max(180, ...layout.map(rack => rack.pos_y * CELL_SIZE + RACK_DEPTH)) + 2 * FLOOR_PADDING;
+  const canvasStyle = {
+    "--hall-plan-width": `min(100cqw, max(220px, calc(64dvh * ${width / height})))`,
+    "--hall-grid-step": `calc(var(--hall-plan-width) * ${CELL_SIZE * SNAP_STEP / width})`,
+    "--hall-grid-x": `calc(50% - var(--hall-plan-width) * ${0.5 - FLOOR_PADDING / width} + var(--hall-grid-step) / 2)`,
+    "--hall-grid-y": `calc(var(--hall-canvas-padding) + var(--hall-plan-width) * ${FLOOR_PADDING / width})`,
+  } as CSSProperties;
 
   return (
-    <svg
-      width="100%"
-      viewBox={`0 0 ${width} ${height}`}
-      style={{ maxWidth: width, touchAction: onMove ? "none" : undefined, borderRadius: radius.md, border: `1px solid ${colors.border}` }}
-    >
-      <defs>
-        <pattern id="floor-dots" width={DOT_SPACING} height={DOT_SPACING} patternUnits="userSpaceOnUse">
-          <circle cx={1} cy={1} r={1} fill={colors.gridline} />
-        </pattern>
-      </defs>
-      <rect width={width} height={height} fill={colors.surface0} />
-      <rect width={width} height={height} fill="url(#floor-dots)" />
-
-      {racks.map((rack) => {
-        const x = drag?.id === rack.id ? drag.x : rack.pos_x;
-        const y = drag?.id === rack.id ? drag.y : rack.pos_y;
-        const isHovered = rack.id === hoveredId;
-        return (
-          <g
-            key={rack.id}
-            transform={`translate(${x * CELL_SIZE + 16}, ${y * CELL_SIZE + 16})`}
-            role="button"
-            tabIndex={disabled ? -1 : 0}
-            aria-label={onMove ? `${rack.name}, column ${x}, row ${y}. Use arrow keys to move.` : `Open ${rack.name}`}
-            onClick={() => { if (!onMove) navigate(`/rack/${rack.id}`); }}
-            onKeyDown={event => {
-              if (!onMove) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); navigate(`/rack/${rack.id}`); } return; }
-              if (disabled) return;
-              const delta: Record<string, [number, number]> = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] };
-              if (delta[event.key]) { event.preventDefault(); const [dx, dy] = delta[event.key]; onMove(rack.id, Math.max(0, Math.round((x + dx) * 10) / 10), Math.max(0, Math.round((y + dy) * 10) / 10)); }
-            }}
-            onPointerDown={event => {
-              if (!onMove || disabled || event.button !== 0) return;
-              event.preventDefault(); event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId);
-              const p = point(event); setDrag({ id: rack.id, startX: p.x - rack.pos_x * CELL_SIZE, startY: p.y - rack.pos_y * CELL_SIZE, x, y });
-            }}
-            onPointerMove={event => {
-              if (!drag || drag.id !== rack.id) return;
-              const p = point(event);
-              setDrag({ ...drag, x: Math.round(Math.max(0, Math.min((width - RACK_WIDTH - 16) / CELL_SIZE, (p.x - drag.startX) / CELL_SIZE)) * 10) / 10,
-                y: Math.round(Math.max(0, Math.min((height - RACK_DEPTH - 16) / CELL_SIZE, (p.y - drag.startY) / CELL_SIZE)) * 10) / 10 });
-            }}
-            onPointerUp={() => { if (drag && onMove) onMove(rack.id, drag.x, drag.y); setDrag(null); }}
-            onPointerCancel={() => setDrag(null)}
-            onMouseEnter={() => setHoveredId(rack.id)}
-            onMouseLeave={() => setHoveredId(null)}
-            style={{ cursor: onMove ? (drag?.id === rack.id ? "grabbing" : "grab") : "pointer", userSelect: "none" }}
-          >
-            <rect
-              width={RACK_WIDTH}
-              height={RACK_DEPTH}
-              rx={radius.sm}
-              fill={isHovered ? colors.surface2 : colors.surface1}
-              stroke={isHovered ? colors.accent : colors.border}
-              strokeWidth={1.5}
-            />
-            <text x={RACK_WIDTH / 2} y={RACK_DEPTH / 2 - 4} textAnchor="middle" fill={colors.textPrimary} fontSize={fontSize.md} fontWeight={600}>
-              {rack.name}
-            </text>
-            <text x={RACK_WIDTH / 2} y={RACK_DEPTH / 2 + 12} textAnchor="middle" fill={colors.textMuted} fontSize={fontSize.xs}>
-              {rack.u_height}U
-            </text>
-          </g>
-        );
-      })}
-    </svg>
+    <div className="hall-floor-canvas" data-editing={!!onMove} style={canvasStyle}>
+      <svg
+        aria-label="Hall floor plan"
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        style={{ touchAction: onMove ? "none" : undefined }}
+      >
+        {racks.map((rack) => {
+          const x = drag?.id === rack.id ? drag.x : rack.pos_x;
+          const y = drag?.id === rack.id ? drag.y : rack.pos_y;
+          return (
+            <g
+              key={rack.id}
+              className="hall-rack"
+              transform={`translate(${x * CELL_SIZE + FLOOR_PADDING}, ${y * CELL_SIZE + FLOOR_PADDING})`}
+              role="button"
+              tabIndex={disabled ? -1 : 0}
+              aria-label={onMove ? `${rack.name}, column ${x}, row ${y}. Use arrow keys to move.` : `Open ${rack.name}`}
+              onClick={() => { if (!onMove) navigate(`/rack/${rack.id}`); }}
+              onKeyDown={event => {
+                if (!onMove) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); navigate(`/rack/${rack.id}`); } return; }
+                if (disabled) return;
+                const move = KEY_MOVES[event.key];
+                if (!move) return;
+                event.preventDefault();
+                const [dx, dy] = move;
+                onMove(rack.id, snap(x + dx), snap(y + dy));
+              }}
+              onPointerDown={event => {
+                if (!onMove || disabled || event.button !== 0) return;
+                event.preventDefault(); event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId);
+                const p = point(event); setDrag({ id: rack.id, startX: p.x - rack.pos_x * CELL_SIZE, startY: p.y - rack.pos_y * CELL_SIZE, x, y });
+              }}
+              onPointerMove={event => {
+                if (!drag || drag.id !== rack.id) return;
+                const p = point(event);
+                setDrag({ ...drag, x: snap((p.x - drag.startX) / CELL_SIZE), y: snap((p.y - drag.startY) / CELL_SIZE) });
+              }}
+              onPointerUp={() => { if (drag && onMove) onMove(rack.id, drag.x, drag.y); setDrag(null); }}
+              onPointerCancel={() => setDrag(null)}
+              style={{ cursor: onMove ? (drag?.id === rack.id ? "grabbing" : "grab") : "pointer", userSelect: "none" }}
+            >
+              <title>{rack.name} · {rack.u_height}U</title>
+              <rect className="hall-rack-footprint" width={RACK_WIDTH} height={RACK_DEPTH} rx={4} />
+              <svg width={RACK_WIDTH} height={RACK_DEPTH} overflow="hidden" aria-hidden="true">
+                <text x={RACK_WIDTH / 2} y={RACK_DEPTH / 2 - 3} textAnchor="middle" fill="var(--equipment-label)" fontSize={16} fontWeight={500}>
+                  {rack.name}
+                </text>
+                <text x={RACK_WIDTH / 2} y={RACK_DEPTH / 2 + 15} textAnchor="middle" fill="var(--equipment-secondary-label)" fontSize={12}>
+                  {rack.u_height}U
+                </text>
+              </svg>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
   );
 }

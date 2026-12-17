@@ -68,8 +68,16 @@ function HeaderTools() {
   </div>;
 }
 
-export default function PageShell({ crumbs, title, subtitle, actions, children, className }: { crumbs: Crumb[]; title: string; subtitle?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
+export default function PageShell({ crumbs, title, subtitle, actions, children, className, panelClassName, afterContent }: { crumbs: Crumb[]; title: string; subtitle?: string; actions?: ReactNode; children: ReactNode; className?: string; panelClassName?: string; afterContent?: ReactNode }) {
   const navigationCrumbs = crumbs.filter(crumb => crumb.label !== "DCIM");
+  const content = <>
+        <div className="page-heading" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: space.md, marginBottom: space.lg }}>
+          <div><h1 style={{ margin: 0, fontSize: fontSize.xl, fontWeight: 600, letterSpacing: "-0.025em", color: colors.textPrimary }}>{title}</h1>
+          {subtitle && <div style={{ color: colors.textMuted, marginTop: space.xs }}>{subtitle}</div>}</div>
+          {actions && <div className="page-heading-actions" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>{actions}</div>}
+        </div>
+        {children}
+  </>;
   return (
     <div className={className} style={{ minHeight: "100vh" }}>
       <header style={{
@@ -101,12 +109,8 @@ export default function PageShell({ crumbs, title, subtitle, actions, children, 
         <HeaderTools />
       </header>
       <main style={{ padding: space.xl }}>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: space.md, marginBottom: space.lg }}>
-          <div><h1 style={{ margin: 0, fontSize: fontSize.xl, fontWeight: 600, letterSpacing: "-0.025em", color: colors.textPrimary }}>{title}</h1>
-          {subtitle && <div style={{ color: colors.textMuted, marginTop: space.xs }}>{subtitle}</div>}</div>
-          {actions && <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>{actions}</div>}
-        </div>
-        {children}
+        {panelClassName ? <div className={panelClassName}>{content}</div> : content}
+        {afterContent}
       </main>
     </div>
   );

@@ -343,3 +343,53 @@ hidden on this view. Default fit uses the cabinet's available viewport height,
 including wrapped headers on narrow screens. The frontend build passed, and
 browser review covered R02 and a temporary 28U fixture on desktop and at
 410 px, plus clearing the R02 selection and exercising zoom.
+
+The Visual workspace now places the rack toolbar, neutral elevation section,
+and 340 px inspector inside one border. The inspector opens to Power
+distribution with compact PDU rows and switches to the device view on
+selection. Screenshot review covered R02 on desktop with and without a
+selected system, narrow R02, and a temporary 28U desktop fixture.
+
+The shared Hall top view uses the Rack Visual workspace toolbar and theme.
+The canvas fits the saved rack positions uniformly and shows a faint snap grid
+in edit mode only. The current hall API provides rack positions and U
+capacities. The drawing uses the existing default footprints and derives its
+boundary from those positions because bounds, footprint dimensions, rotation,
+and front orientation are absent from the API. Reviewed desktop and narrow
+Hall 1 and a temporary 20-rack fixture. Verified direct rack navigation and
+fixture keyboard snapping and saving without modifying live hall data.
+
+The Hall and Rack Visual pages now use the same dotted page background as the
+rest of the app. Their workspace canvases use solid fills for legibility.
+
+The Hall canvas now shows the same snap grid in browse and edit modes, with
+lower opacity in browse mode and a single outer workspace border.
+
+Hall polish keeps the shared dotted page background and a grid-free browse
+canvas. The edge-to-edge snap grid appears in Edit layout. Hall rack IDs and capacity
+labels share the rack elevation palette. Capacity-only labels remain because
+the existing Hall payload supplies neither occupancy nor rack orientation.
+Chrome review covered desktop and narrow Hall 1 and a 20-rack fixture,
+browse/edit comparison, mouse and keyboard navigation, and fixture snap/save.
+
+The shared rack cabinet is now 440 px wide at full scale, with reduced canvas
+side padding. The default view still fits the full U height proportionally.
+
+The rack inspector now uses inline system metadata, an edit/delete overflow,
+a compact power dropdown, underlined views, and navigable PSU rows. The U
+ruler marks the selected span with a bracket or a single tick for a 1U
+system. The shared dotted page background remains visible. Browser screenshots
+covered R01 with r01-sys07 and with no selection, plus R02 with r02-sys09.
+
+Hall and Rack Visual now share the same page container and workspace origin.
+Rack Visual keeps its compact canvas and fixed desktop inspector width. The
+fit calculation uses the actual space below the zoom controls and the canvas
+bottom padding. Desktop screenshots showed the full U range at default zoom
+for R02 and a temporary 28U fixture.
+
+Rack Visual opens PDU details in a third column at desktop widths that can
+fit it. The rack and inspector keep their positions. At narrower widths the
+detail opens inside the inspector with Back. PSU links highlight the connected
+outlet, and closing returns keyboard focus to the opening row. Signed-in R02
+checks covered switching PDUs, tracing PSU1 to outlet 9, and focus restoration
+with Escape on desktop and Back at narrow width.

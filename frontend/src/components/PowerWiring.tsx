@@ -4,7 +4,12 @@ import { usePowerConnections, useRackPdus, useUnwirePower, useWirePower } from "
 import { colors, fontSize, radius, space } from "../theme";
 import { InventoryButton } from "./InventoryEditor";
 
-export default function PowerWiring({ systemId, rackId, onOpenOutlet }: { systemId: string; rackId: string; onOpenOutlet: (pduId: string, outletId: string) => void }) {
+export default function PowerWiring({ systemId, rackId, openPdu, onOpenOutlet }: {
+  systemId: string;
+  rackId: string;
+  openPdu?: { id: string; outletId?: string };
+  onOpenOutlet: (pduId: string, outletId: string, trigger: HTMLButtonElement) => void;
+}) {
   const { canManage } = usePermissions();
   const connections = usePowerConnections(systemId);
   const pdus = useRackPdus(rackId);
@@ -18,21 +23,29 @@ export default function PowerWiring({ systemId, rackId, onOpenOutlet }: { system
   const selectedPdu = availablePdus.find(pdu => pdu.id === pduId);
   const available = selectedPdu?.outlets.filter(outlet => !outlet.connected_system_id) ?? [];
   const selectedOutlet = available.find(outlet => outlet.id === outletId);
-  const outletNames = new Map((pdus.data ?? []).flatMap(pdu => pdu.outlets.map(o => [o.id, `${pdu.name} · outlet ${o.outlet_number}`] as const)));
+  const outlets = new Map((pdus.data ?? []).flatMap(pdu => pdu.outlets.map(outlet => [outlet.id, { pduId: pdu.id, label: `${pdu.name} · outlet ${outlet.outlet_number}` }] as const)));
   const error = connections.error ?? pdus.error;
   const inputStyle = { display: "block", boxSizing: "border-box" as const, width: "100%", minWidth: 0, padding: space.sm, border: `1px solid ${colors.border}`, borderRadius: radius.sm, background: colors.surface0, color: colors.textPrimary, fontSize: fontSize.sm };
 
   return <section aria-label="Power connections">
-    <h4 style={{ marginBottom: space.sm }}>Power connections</h4>
+    <h4 className="rack-feed-heading">Power connections</h4>
     {error ? <p role="alert">{error.message}</p> : !connections.data || !pdus.data ? <p role="status">Loading wiring…</p> :
       connections.data.length === 0 ? <p>No power connections yet.</p> :
         <ul className="rack-feed-list">
           {connections.data.map(connection => {
-            const pdu = pdus.data.find(candidate => candidate.outlets.some(outlet => outlet.id === connection.pdu_outlet_id));
-            const label = outletNames.get(connection.pdu_outlet_id) ?? "Outlet unavailable";
+            const outlet = outlets.get(connection.pdu_outlet_id);
+            const psu = connection.psu_label ?? "Unlabeled PSU";
+            const row = <><strong>{psu}</strong><span>{outlet?.label ?? "Outlet unavailable"}</span></>;
             return <li key={connection.id}>
-              <strong>{connection.psu_label ?? "Unlabeled PSU"}</strong>
-              {pdu ? <InventoryButton onClick={() => onOpenOutlet(pdu.id, connection.pdu_outlet_id)}>{label}</InventoryButton> : <span>{label}</span>}
+              {outlet ? (
+                <button type="button" className="rack-feed-row"
+                  data-pdu-open={openPdu?.id === outlet.pduId}
+                  aria-expanded={openPdu?.outletId === connection.pdu_outlet_id}
+                  aria-controls={openPdu?.outletId === connection.pdu_outlet_id ? "rack-pdu-detail" : undefined}
+                  onClick={event => onOpenOutlet(outlet.pduId, connection.pdu_outlet_id, event.currentTarget)}>
+                  {row}<span aria-hidden="true">›</span>
+                </button>
+              ) : <div className="rack-feed-row">{row}</div>}
             </li>;
           })}
         </ul>
@@ -46,7 +59,7 @@ export default function PowerWiring({ systemId, rackId, onOpenOutlet }: { system
       {!connections.data.length && <p>No power connections yet.</p>}
       {connections.data.map(connection => <div key={connection.id} style={{ marginBottom: space.md }}>
         <strong>{connection.psu_label ?? "Unlabeled PSU"}</strong>
-        <div style={{ fontSize: fontSize.sm, marginBottom: space.xs }}>{outletNames.get(connection.pdu_outlet_id) ?? "Outlet unavailable"}</div>
+        <div style={{ fontSize: fontSize.sm, marginBottom: space.xs }}>{outlets.get(connection.pdu_outlet_id)?.label ?? "Outlet unavailable"}</div>
         <AdminOnly><InventoryButton disabled={pending} onClick={() => { wire.reset(); unwire.mutate(connection.id); }}>Disconnect</InventoryButton></AdminOnly>
       </div>)}
       {canManage && (!pdus.data.length ? <p>Add a PDU to this rack to connect its systems.</p> : !availablePdus.length ? <p>All outlets are assigned. Add another PDU or disconnect an outlet.</p> :

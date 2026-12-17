@@ -1,29 +1,55 @@
 import { AdminOnly, usePermissions } from "../AuthContext";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import InventoryEditor, { pduFields, pduEditFields, InventoryButton } from "./InventoryEditor";
 import { useOutletAction, useRackPdus } from "../api/hooks";
 import { PDUWithOutlets } from "../api/types";
 import { colors, fontSize, radius, space } from "../theme";
 
-export default function PduPanel({ rackId, selected, onOpen, onBack }: { rackId: string; selected: { id: string; outletId?: string } | null; onOpen: (id: string) => void; onBack: () => void }) {
+export function PduDetail({ rackId, selected, onClose, inline }: {
+  rackId: string;
+  selected: { id: string; outletId?: string };
+  onClose: () => void;
+  inline: boolean;
+}) {
+  const { data: pdus, error, isPending } = useRackPdus(rackId);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    closeButton.current?.focus({ preventScroll: true });
+  }, [selected.id, selected.outletId]);
+
+  const pdu = pdus?.find(candidate => candidate.id === selected.id);
+  return (
+    <section id="rack-pdu-detail" aria-labelledby="rack-pdu-detail-title" onKeyDown={event => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        event.preventDefault();
+        onClose();
+      }
+    }}>
+      <div className="rack-pdu-detail-heading">
+        <h2 id="rack-pdu-detail-title">{pdu?.name ?? "PDU details"}</h2>
+        <button ref={closeButton} className="rack-detail-close" type="button" onClick={onClose}>{inline ? "Back" : "Close"}</button>
+      </div>
+      {error ? <p role="alert">{error.message}</p> : isPending ? <p role="status">Loading PDU…</p> : pdu ? (
+        <PduCard key={pdu.id} pdu={pdu} rackId={rackId} highlightedOutletId={selected.outletId} />
+      ) : <p>PDU unavailable.</p>}
+    </section>
+  );
+}
+
+export default function PduPanel({ rackId, openPduId, onOpen, compact = false }: {
+  rackId: string;
+  openPduId?: string;
+  onOpen: (id: string, outletId: string | undefined, trigger: HTMLButtonElement) => void;
+  compact?: boolean;
+}) {
   const { data: pdus, error, isPending } = useRackPdus(rackId);
   const [adding, setAdding] = useState(false);
-
-  const selectedPdu = pdus?.find(pdu => pdu.id === selected?.id);
-  if (selected) return (
-    <div>
-      <InventoryButton type="button" onClick={onBack}>Back</InventoryButton>
-      {error ? <p role="alert">{error.message}</p> : isPending ? <p role="status">Loading PDU…</p> : selectedPdu ? (
-        <PduCard key={selectedPdu.id} pdu={selectedPdu} rackId={rackId} highlightedOutletId={selected.outletId} />
-      ) : <p>PDU unavailable.</p>}
-    </div>
-  );
 
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: space.md }}>
-        <h3 style={{ margin: 0, fontSize: fontSize.lg }}>Rack overview</h3>
-        <AdminOnly><InventoryButton onClick={() => setAdding(true)}>Add PDU</InventoryButton></AdminOnly>
+        <h2 style={{ margin: 0, fontSize: fontSize.lg }}>{compact ? "Power distribution" : "Rack overview"}</h2>
+        <AdminOnly>{compact ? <button type="button" className="rack-pdu-add" onClick={() => setAdding(true)}>Add PDU</button> : <InventoryButton onClick={() => setAdding(true)}>Add PDU</InventoryButton>}</AdminOnly>
       </div>
       {adding && <InventoryEditor title="Add PDU" path={`/racks/${rackId}/pdus`} fields={pduFields} onClose={() => setAdding(false)} />}
       {isPending && <p role="status">Loading PDUs…</p>}
@@ -31,7 +57,12 @@ export default function PduPanel({ rackId, selected, onOpen, onBack }: { rackId:
       {pdus?.length === 0 && <p>No PDUs yet. Add PDU A and PDU B to wire redundant PSUs.</p>}
       <div style={{ display: "grid", gap: space.sm }}>
         {pdus?.map((pdu) => (
-          <InventoryButton key={pdu.id} onClick={() => onOpen(pdu.id)}>{pdu.name} · {pdu.outlet_count} outlets</InventoryButton>
+          compact ? <button type="button" className="rack-pdu-row" key={pdu.id}
+            aria-expanded={openPduId === pdu.id} aria-controls={openPduId === pdu.id ? "rack-pdu-detail" : undefined}
+            onClick={event => onOpen(pdu.id, undefined, event.currentTarget)}>
+            <span><strong>{pdu.name}</strong><small>{pdu.outlet_count} {pdu.outlet_count === 1 ? "outlet" : "outlets"}</small></span>
+            <span aria-hidden="true">›</span>
+          </button> : <InventoryButton key={pdu.id} onClick={event => onOpen(pdu.id, undefined, event.currentTarget)}>{pdu.name} · {pdu.outlet_count} outlets</InventoryButton>
         ))}
       </div>
     </div>
@@ -65,7 +96,6 @@ function PduCard({ pdu, rackId, highlightedOutletId }: { pdu: PDUWithOutlets; ra
         borderRadius: radius.md,
       }}
     >
-      <div style={{ fontWeight: 600, fontSize: fontSize.md, marginBottom: space.sm, color: colors.textPrimary }}>{pdu.name}</div>
       <div style={{ marginBottom: space.sm, fontSize: fontSize.xs, color: colors.textMuted }}>{pdu.outlet_count} outlets · simulated</div>
       <AdminOnly><InventoryButton style={{ marginBottom: space.md }} onClick={() => setEditing(true)}>Edit PDU</InventoryButton></AdminOnly>
       {editing && <InventoryEditor title="Edit PDU" path={`/pdus/${pdu.id}`} editing fields={pduEditFields} onClose={() => setEditing(false)} />}

@@ -8,13 +8,14 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { useRackElevation } from "../api/hooks";
 import { SystemElevation } from "../api/types";
 import PageShell from "../components/PageShell";
-import PduPanel from "../components/PduPanel";
+import PduPanel, { PduDetail } from "../components/PduPanel";
 import RackElevation from "../components/RackElevation";
 import SystemDetailPanel from "../components/SystemDetailPanel";
 import SystemsTable from "../components/SystemsTable";
 import { colors, fontSize, radius } from "../theme";
 
 type ViewMode = "visual" | "list";
+const DETAIL_MEDIA_QUERY = "(min-width: 1230px)";
 
 function ViewToggle({ mode, onChange }: { mode: ViewMode; onChange: (mode: ViewMode) => void }) {
   const options: ViewMode[] = ["visual", "list"];
@@ -44,6 +45,9 @@ function ViewToggle({ mode, onChange }: { mode: ViewMode; onChange: (mode: ViewM
 export default function RackPage() {
   const { rackId } = useParams<{ rackId: string }>();
   const [pdu, setPdu] = useState<{ rackId: string; id: string; outletId?: string } | null>(null);
+  const [hasDetailSpace, setHasDetailSpace] = useState(() => window.matchMedia(DETAIL_MEDIA_QUERY).matches);
+  const detailTrigger = useRef<HTMLButtonElement | null>(null);
+  const restoreDetailFocus = useRef(false);
   const [zoom, setZoom] = useState(1);
   const [deleting, setDeleting] = useState(false);
   const [editor, setEditor] = useState<"rack" | "add" | "system" | null>(null);
@@ -57,16 +61,32 @@ export default function RackPage() {
   }
   const [viewMode, setViewMode] = useState<ViewMode>("visual");
   const elevationViewport = useRef<HTMLDivElement>(null);
+  const activePdu = pdu && pdu.rackId === rackId ? pdu : null;
+  const detailBesideInspector = viewMode === "visual" && hasDetailSpace;
+  const inlineDetail = !!activePdu && !detailBesideInspector;
   const showElevation = viewMode === "visual" && !!rack && !error;
 
   useLayoutEffect(() => {
+    const media = window.matchMedia(DETAIL_MEDIA_QUERY);
+    const update = () => setHasDetailSpace(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (activePdu || !restoreDetailFocus.current) return;
+    restoreDetailFocus.current = false;
+    detailTrigger.current?.focus();
+  }, [activePdu]);
+
+  useLayoutEffect(() => {
     const viewport = elevationViewport.current;
-    const drawing = viewport?.querySelector(".rack-elevation");
-    if (!showElevation || !viewport || !drawing) return;
+    if (!showElevation || !viewport) return;
 
     const fit = () => {
-      const canvasTop = drawing.getBoundingClientRect().top + window.scrollY;
-      const availableHeight = window.innerHeight - canvasTop - 24;
+      const canvasTop = viewport.getBoundingClientRect().top + window.scrollY;
+      const bottomPadding = parseFloat(getComputedStyle(viewport.parentElement!).paddingBottom);
+      const availableHeight = window.innerHeight - canvasTop - bottomPadding - 16;
       viewport.style.setProperty("--rack-fit-height", `${Math.max(180, Math.floor(availableHeight))}px`);
     };
     fit();
@@ -91,22 +111,30 @@ export default function RackPage() {
   }
 
   const occupied = rack.systems.reduce((sum, system) => sum + system.u_height, 0);
-  const openPdu = (id: string, outletId?: string) => setPdu({ rackId: rack.id, id, outletId });
+  const openPdu = (id: string, outletId: string | undefined, trigger: HTMLButtonElement) => {
+    detailTrigger.current = trigger;
+    setPdu({ rackId: rack.id, id, outletId });
+  };
+  const closePdu = () => {
+    restoreDetailFocus.current = true;
+    setPdu(null);
+  };
 
   return (
     <PageShell
-      className={viewMode === "visual" ? "rack-visual-page" : undefined}
+      className={viewMode === "visual" ? "dcim-workspace-page rack-visual-page" : undefined}
+      panelClassName={viewMode === "visual" ? "workspace-panel rack-workspace-panel" : undefined}
+      afterContent={<ActionHistory key={rackId} rackId={rackId} />}
       crumbs={[{ label: "Data Centers", to: "/" }, { label: rack.datacenter_name, to: `/dc/${rack.datacenter_id}` }, { label: rack.data_hall_name, to: `/hall/${rack.data_hall_id}` }, { label: rack.name }]}
       title={rack.name}
       subtitle={`${rack.u_height}U · ${occupied}U occupied · ${rack.u_height - occupied}U free · ${rack.systems.length} ${rack.systems.length === 1 ? "system" : "systems"}`}
       actions={<>
         <AdminOnly>
           <InventoryButton onClick={() => { setDeleting(false); setEditor("add"); }}>Add system</InventoryButton>
-          {selectedSystem && <InventoryButton onClick={() => { setDeleting(false); setEditor("system"); }}>Edit selected system</InventoryButton>}
         </AdminOnly>
         <ViewToggle mode={viewMode} onChange={setViewMode} />
         <AdminOnly>
-          <details className="rack-actions">
+          <details className="workspace-actions">
             <summary aria-label="Rack actions">⋯</summary>
             <div>
               <InventoryButton onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setDeleting(false); setEditor("rack"); }}>Edit rack</InventoryButton>
@@ -116,38 +144,44 @@ export default function RackPage() {
         </AdminOnly>
       </>}
     >
+      {(deleting || editor || !rack.systems.length) && <div className="rack-edit-area">
       {deleting && <DeleteRack rackId={rackId!} name={rack.name} hallId={rack.data_hall_id} onClose={() => setDeleting(false)} />}
       {editor && <InventoryEditor key={`${editor}-${selectedSystem?.id}`} title={editor === "rack" ? "Edit rack" : editor === "add" ? "Add system" : "Edit system"} path={editor === "rack" ? `/racks/${rackId}` : editor === "add" ? `/racks/${rackId}/systems` : `/systems/${selectedSystem!.id}`} editing={editor !== "add"} fields={editor === "rack" ? rackFields : systemFields} onClose={() => setEditor(null)} />}
       {!rack.systems.length && <p>No systems yet. Add a system and set its starting U and height.</p>}
-      <div className="rack-workspace">
+      </div>}
+      <div className={`rack-workspace${activePdu && detailBesideInspector ? " rack-workspace-with-detail" : ""}`}>
         {viewMode === "visual" ? (
           <section className="rack-canvas" aria-label="Rack elevation">
+            <div className="rack-zoom" role="group" aria-label="Rack zoom">
+              <InventoryButton aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom(value => value - 0.25)}>−</InventoryButton>
+              <InventoryButton aria-label="Reset zoom" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</InventoryButton>
+              <InventoryButton aria-label="Zoom in" disabled={zoom >= 2} onClick={() => setZoom(value => value + 0.25)}>+</InventoryButton>
+            </div>
             <div ref={elevationViewport} className="rack-elevation-scroll">
-              <RackElevation
-                rack={rack}
-                zoom={zoom}
-                selectedSystemId={selectedSystem?.id ?? null}
-                onSelectSystem={setSelectedSystem}
-                zoomControls={<>
-                  <InventoryButton aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom(value => value - 0.25)}>−</InventoryButton>
-                  <InventoryButton aria-label="Reset zoom" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</InventoryButton>
-                  <InventoryButton aria-label="Zoom in" disabled={zoom >= 2} onClick={() => setZoom(value => value + 0.25)}>+</InventoryButton>
-                </>}
-              />
+              <RackElevation rack={rack} zoom={zoom} selectedSystemId={selectedSystem?.id ?? null} onSelectSystem={setSelectedSystem} />
             </div>
           </section>
         ) : (
           <div className="rack-list"><SystemsTable systems={rack.systems} selectedSystemId={selectedSystem?.id ?? null} onSelectSystem={setSelectedSystem} /></div>
         )}
         <aside className="rack-context" aria-label="Rack details">
-          {selectedSystem && pdu?.rackId !== rack.id ? (
-            <SystemDetailPanel key={selectedSystem.id} systemId={selectedSystem.id} rackId={rack.id} onClose={() => setSelectedSystem(null)} onOpenOutlet={openPdu} />
-          ) : (
-            <PduPanel key={rack.id} rackId={rack.id} selected={pdu?.rackId === rack.id ? pdu : null} onOpen={openPdu} onBack={() => setPdu(null)} />
-          )}
+          <div hidden={inlineDetail}>
+            {selectedSystem ? (
+              <SystemDetailPanel key={selectedSystem.id} systemId={selectedSystem.id} rackId={rack.id}
+                onClose={() => setSelectedSystem(null)} openPdu={activePdu ?? undefined} onOpenOutlet={openPdu}
+                onEdit={() => { setDeleting(false); setEditor("system"); }} />
+            ) : (
+              <PduPanel compact={viewMode === "visual"} key={rack.id} rackId={rack.id} openPduId={activePdu?.id} onOpen={openPdu} />
+            )}
+          </div>
+          {inlineDetail && activePdu && <PduDetail rackId={rack.id} selected={activePdu} onClose={closePdu} inline />}
         </aside>
+        {activePdu && detailBesideInspector && (
+          <aside className="rack-detail-column" aria-label="PDU detail panel">
+            <PduDetail rackId={rack.id} selected={activePdu} onClose={closePdu} inline={false} />
+          </aside>
+        )}
       </div>
-      <ActionHistory key={rackId} rackId={rackId} />
     </PageShell>
   );
 }
